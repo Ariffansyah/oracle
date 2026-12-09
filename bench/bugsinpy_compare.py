@@ -51,7 +51,9 @@ def rescore(arms: dict, rows_path: pathlib.Path) -> None:
             base = src.get(r["id"])
             if base is None:
                 continue
-            expl, exc, before = r["explanation"], r["exception"], r["before"]
+            # Older arm files have no `failure`; their `before` is the failure.
+            expl, exc, before = (r["explanation"], r["exception"],
+                                 r.get("failure", r["before"]))
             r["names_exception"] = bool(expl) and bool(exc) and exc in expl
             r["quotes_signature"] = bool(expl) and quotes_signature(expl, before)
             r["invented"] = (invents_exception(expl, exc, before) if expl

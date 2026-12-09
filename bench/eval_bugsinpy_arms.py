@@ -31,6 +31,23 @@ as a correct one.
     python bench/eval_bugsinpy_arms.py --arm exec  --out data/bip_arm_exec.json
     python bench/eval_bugsinpy_arms.py --arm score --out data/bip_arm_score.json
     python bench/eval_bugsinpy_arms.py --arm diff  --out data/bip_arm_diff.json
+
+Every row above is a FIX: the test fails before and passes after. A JIT reviewer
+exists for the other direction, a commit that breaks a passing run, and the
+paper never measured it on a real bug. `--direction introduce` replays each fix
+backwards -- the same two runs, swapped, and the diff reversed -- so the commit
+under review now causes the failure. It needs `--neutral`, because the plain
+prompt shows the fix's own commit message and asks for "the failure it fixes".
+Compare it against `--direction fix --neutral`, not against the published arms,
+so that direction is the only thing that differs:
+
+    python bench/eval_bugsinpy_arms.py --arm exec --neutral --direction fix \\
+        --adapter artifacts/sft-exec-v3 --out data/bip_arm_v3neutral_fix.json
+    python bench/eval_bugsinpy_arms.py --arm exec --neutral --direction introduce \\
+        --adapter artifacts/sft-exec-v3 --out data/bip_arm_v3neutral_intro.json
+
+`--arm copy` runs no model. It pastes the measurement into a fixed sentence, which
+is what `grounded` scores when nothing is understood at all.
 """
 
 from __future__ import annotations
@@ -52,12 +69,16 @@ Answer with one JSON object and one key:
                   to the behaviour the project's own tests observe. Name the
                   construct that changed, and quote the exact failure it fixes."""
 
+NEUTRAL_SYSTEM = SYSTEM.replace("the exact failure it fixes.",
+                                "the exact failure it fixes or causes.")
+
 EXTRA = {
     "exec": "\n\n## Measured by running the project's own test\n"
             "before: {before}\nafter:  {after}",
     "score": "\n\n## Defect predictor\nA just-in-time defect model scores this "
              "commit at {score:.1%} risk of introducing a defect.",
     "diff": "",
+    "copy": "",
 }
 
 _EXC = re.compile(r"\b([A-Z]\w*(?:Error|Exception))\b")
@@ -198,6 +219,102 @@ def from_commit_message(expl: str, subject: str, exc: str) -> bool:
     return any(n.lower() in subj for n in named)
 
 
+def _swap_side(path: str) -> str:
+    if path.startswith("a/"):
+        return "b/" + path[2:]
+    if path.startswith("b/"):
+        return "a/" + path[2:]
+    return path
+
+
+def reverse_diff(diff: str) -> str:
+    """The same change, undone: what `git apply -R` would apply.
+
+    Within each run of changed lines the removals are written first, as git
+    writes them, so a reversed hunk reads like a commit and not like a fix
+    printed upside down.
+    """
+    out: list[str] = []
+    minus: list[str] = []
+    plus: list[str] = []
+    last: list[str] = out
+    old_path = None
+    in_hunk = False
+
+    def flush():
+        out.extend(minus)
+        out.extend(plus)
+        minus.clear()
+        plus.clear()
+
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            flush()
+            in_hunk = False
+            out.append(line)
+            last = out
+        elif not in_hunk and line.startswith("--- "):
+            old_path = line[4:]
+        elif not in_hunk and line.startswith("+++ ") and old_path is not None:
+            out.append("--- " + _swap_side(line[4:]))
+            out.append("+++ " + _swap_side(old_path))
+            old_path = None
+        elif not in_hunk and line.startswith("new file mode"):
+            out.append("deleted" + line[len("new"):])
+        elif not in_hunk and line.startswith("deleted file mode"):
+            out.append("new" + line[len("deleted"):])
+        elif not in_hunk and line.startswith("index "):
+            out.append(re.sub(r"^index (\w+)\.\.(\w+)", r"index \2..\1", line))
+        elif line.startswith("@@"):
+            flush()
+            in_hunk = True
+            out.append(re.sub(r"^@@ -(\S+) \+(\S+) @@", r"@@ -\2 +\1 @@", line))
+            last = out
+        elif in_hunk and line.startswith("+"):
+            minus.append("-" + line[1:])
+            last = minus
+        elif in_hunk and line.startswith("-"):
+            plus.append("+" + line[1:])
+            last = plus
+        elif line.startswith("\\"):
+            # "\ No newline at end of file" belongs to the line above it.
+            last.append(line)
+        else:
+            flush()
+            out.append(line)
+            last = out
+    flush()
+    return "\n".join(out)
+
+
+def without_message(user: str) -> str:
+    """The prompt with its `## Commit` section removed.
+
+    A reversed fix has no commit message of its own, and the fix's message
+    ("fix `tenumerate(start)`") would tell the model the direction outright.
+    """
+    return re.sub(r"\A## Commit\n.*?\n\n(?=## Changes)", "", user, flags=re.S)
+
+
+_SAYS_FIX = re.compile(r"\b(fix(es|ed)?|resolv(es|ed)|correct(s|ed)|now pass(es)?)\b",
+                       re.I)
+_SAYS_BREAK = re.compile(r"\b(introduc(es|ed)|break(s)?|broke|now (fails?|raises?)|"
+                         r"regress\w*)\b", re.I)
+
+
+def wrong_direction(expl: str, direction: str) -> bool:
+    """Does the sentence call a fix a breakage, or a breakage a fix?
+
+    A heuristic over the verb, so it only counts a sentence that commits to one
+    direction: "fixes the TypeError" on a commit that causes it. A sentence
+    using both verbs, or neither, is not counted. Read a sample before trusting
+    the number.
+    """
+    fix = bool(_SAYS_FIX.search(expl or ""))
+    brk = bool(_SAYS_BREAK.search(expl or ""))
+    return (brk and not fix) if direction == "fix" else (fix and not brk)
+
+
 def generate_local(prompts: list[str], args) -> list[str]:
     """The 3B, here, on the GPU. `--no-adapter` gives the untrained base."""
     import torch
@@ -231,7 +348,7 @@ def generate_local(prompts: list[str], args) -> list[str]:
         print("  prompt: strong (system + 3 hand-written examples)", flush=True)
     else:
         def _turns(u):
-            return [{"role": "system", "content": SYSTEM},
+            return [{"role": "system", "content": args.system},
                     {"role": "user", "content": u}]
     prompts = [tok.apply_chat_template(_turns(u), tokenize=False,
                                        add_generation_prompt=True)
@@ -293,7 +410,7 @@ def generate_api(prompts: list[str], args) -> list[str]:
     texts = []
     for i, prompt in enumerate(prompts, 1):
         try:
-            texts.append(ask(provider, args.api_model, SYSTEM, prompt,
+            texts.append(ask(provider, args.api_model, args.system, prompt,
                              temperature=0.0, timeout=90))
         except Exception as e:  # noqa: BLE001
             print(f"  row {i}: {type(e).__name__}: {e}"[:160], flush=True)
@@ -331,8 +448,24 @@ def main() -> int:
     ap.add_argument("--max-new-tokens", type=int, default=128)
     ap.add_argument("--batch", type=int, default=4)
     ap.add_argument("--max-diff-chars", type=int, default=6000)
+    ap.add_argument("--direction", choices=("fix", "introduce"), default="fix",
+                    help="introduce replays each fix backwards, so the commit "
+                         "causes the failure instead of fixing it")
+    ap.add_argument("--neutral", action="store_true",
+                    help="drop the commit message and ask for the failure the "
+                         "change fixes OR causes; required by --direction introduce")
     ap.add_argument("--out", type=pathlib.Path)
     args = ap.parse_args()
+    if args.direction == "introduce" and not args.neutral:
+        ap.error("--direction introduce needs --neutral: the plain prompt shows "
+                 "the fix's message and asks for the failure the change fixes")
+    if args.direction == "introduce" and args.arm == "score":
+        ap.error("the gate scores were computed on the fix commits, not on "
+                 "their reversals")
+    if args.neutral and args.prompt == "strong":
+        ap.error("--neutral rewrites the plain prompt; the strong prompt has "
+                 "its own system message and examples")
+    args.system = NEUTRAL_SYSTEM if args.neutral else SYSTEM
 
     rows = [json.loads(l) for l in open(args.dataset)]
     if args.limit:
@@ -349,30 +482,43 @@ def main() -> int:
         rows = [r for r in rows
                 if (scores.get(r["id"]) or {}).get("score") is not None]
 
-    prompts = []
+    intro = args.direction == "introduce"
+    prompts, shown = [], []
     for r in rows:
         user = r["messages"][1]["content"]
+        if args.neutral:
+            user = without_message(user)
+        if intro:
+            user = user.replace(diff_of(user), reverse_diff(diff_of(user)))
         if len(user) > args.max_diff_chars:
             user = user[:args.max_diff_chars] + "\n...(diff truncated)\n```"
+        before, after = (r["after"], r["before"]) if intro else (r["before"], r["after"])
+        shown.append((before, after))
         user += EXTRA[args.arm].format(
-            before=r["before"], after=r["after"],
+            before=before, after=after,
             score=(scores.get(r["id"], {}) or {}).get("score", 0.0))
         prompts.append(user)
 
-    if args.backend == "api":
+    if args.arm == "copy":
+        texts = [json.dumps({"explanation": f"Before this change the test "
+                             f"reported: {b}. After it: {a}."}) for b, a in shown]
+    elif args.backend == "api":
         texts = generate_api(prompts, args)
     else:
         texts = generate_local(prompts, args)
 
     n = {"parsed": 0, "exception": 0, "signature": 0, "invented": 0,
-         "from_message": 0, "symbol": 0, "grounded": 0}
+         "from_message": 0, "symbol": 0, "grounded": 0, "wrong_direction": 0}
     out_rows = []
     for i, r in enumerate(rows, 1):
         expl = str((first_json(texts[i - 1]) or {}).get("explanation") or "")
+        # The failure is the fix's `before`, whichever side the prompt showed it on.
+        failure = r["before"]
 
         exc_ok = bool(expl) and bool(r["exception"]) and r["exception"] in expl
-        sig_ok = bool(expl) and quotes_signature(expl, r["before"])
-        inv = invents_exception(expl, r["exception"], r["before"]) if expl else None
+        sig_ok = bool(expl) and quotes_signature(expl, failure)
+        inv = invents_exception(expl, r["exception"], failure) if expl else None
+        dir_bad = bool(expl) and wrong_direction(expl, args.direction)
         f_ok = bool(expl) and names_symbol(expl, diff_of(r["messages"][1]["content"]))
         msg_ok = bool(inv) and from_commit_message(expl, r.get("subject", ""),
                                                    r["exception"])
@@ -383,6 +529,7 @@ def main() -> int:
         n["from_message"] += msg_ok
         n["symbol"] += f_ok
         n["grounded"] += bool((exc_ok or sig_ok) and not inv)
+        n["wrong_direction"] += dir_bad
         # `raw` is kept ONLY when nothing parsed. 18 rows of the v3 arm scored
         # "produced no explanation" and the arm file had no way to say whether
         # that was the model or the parser -- it was the parser, and diagnosing
@@ -390,17 +537,20 @@ def main() -> int:
         # question answerable from the file. It is capped and it is absent on
         # the ~96% of rows that parse, so the file does not grow meaningfully.
         row = {"id": r["id"], "project": r["project"],
-               "exception": r["exception"], "before": r["before"],
+               "exception": r["exception"], "before": shown[i - 1][0],
+               "after": shown[i - 1][1], "failure": failure,
                "explanation": expl[:800], "names_exception": exc_ok,
                "quotes_signature": sig_ok, "invented": inv,
-               "from_message": msg_ok, "names_symbol": f_ok}
+               "from_message": msg_ok, "names_symbol": f_ok,
+               "wrong_direction": dir_bad}
         if not expl:
             row["raw"] = str(texts[i - 1])[:2000]
         out_rows.append(row)
 
     tot = len(rows)
     pct = lambda a: f"{a}/{tot} ({a / tot:.0%})" if tot else "0/0"
-    print(f"\n=== arm {args.arm}  n={tot}")
+    print(f"\n=== arm {args.arm}  direction={args.direction}"
+          f"{'  neutral' if args.neutral else ''}  n={tot}")
     print(f"  produced an explanation      {pct(n['parsed'])}")
     print(f"  names the real exception     {pct(n['exception'])}")
     print(f"  quotes the real message      {pct(n['signature'])}")
@@ -408,8 +558,10 @@ def main() -> int:
     print(f"  INVENTS a different failure  {pct(n['invented'])}   <- the one that hurts")
     print(f"    ...of those, taken from the commit message: {n['from_message']}")
     print(f"  grounded (right, not invented) {pct(n['grounded'])}")
+    print(f"  states the opposite direction  {pct(n['wrong_direction'])}   (verb heuristic)")
     if args.out:
-        args.out.write_text(json.dumps({"arm": args.arm, "counts": n,
+        args.out.write_text(json.dumps({"arm": args.arm, "direction": args.direction,
+                                        "neutral": args.neutral, "counts": n,
                                         "n": tot, "rows": out_rows}, indent=1))
         print(f"  wrote {args.out}")
     return 0

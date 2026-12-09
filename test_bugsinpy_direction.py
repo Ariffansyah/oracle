@@ -76,6 +76,14 @@ assert not wrong_direction(FIXES, "fix")
 assert wrong_direction(FIXES, "introduce")
 assert wrong_direction(BREAKS, "fix")
 assert not wrong_direction(BREAKS, "introduce")
+# httpie-2 on the reversed commit: no fix verb, but the failure is in the past
+PAST = ("The change sets `max_redirects` to `args.max_redirects`, which previously "
+        "caused the test to fail with `AssertionError: assert 0 == 6`.")
+assert wrong_direction(PAST, "introduce")
+assert not wrong_direction(PAST, "fix")
+# "previously" alone describes old behaviour, which a breakage also does
+assert not wrong_direction("It previously returned 6 and now returns 0, so the "
+                           "test now fails.", "introduce")
 # a sentence that commits to no single direction is not counted either way
 for s in (BOTH, NEITHER):
     assert not wrong_direction(s, "fix") and not wrong_direction(s, "introduce")

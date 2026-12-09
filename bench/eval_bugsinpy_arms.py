@@ -296,8 +296,9 @@ def without_message(user: str) -> str:
     return re.sub(r"\A## Commit\n.*?\n\n(?=## Changes)", "", user, flags=re.S)
 
 
-_SAYS_FIX = re.compile(r"\b(fix(es|ed)?|resolv(es|ed)|correct(s|ed)|now pass(es)?)\b",
-                       re.I)
+# "which previously caused the test to fail" puts the failure in the past: a fix.
+_SAYS_FIX = re.compile(r"\b(fix(es|ed)?|resolv(es|ed)|correct(s|ed)|now pass(es)?|"
+                       r"previously (caus\w+|fail\w*|rais\w+|led))\b", re.I)
 _SAYS_BREAK = re.compile(r"\b(introduc(es|ed)|break(s)?|broke|now (fails?|raises?)|"
                          r"regress\w*)\b", re.I)
 

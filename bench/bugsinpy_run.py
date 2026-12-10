@@ -382,6 +382,11 @@ if [ -s /bugsinpy_reqs.txt ]; then
   pip install -q --disable-pip-version-check --pre -r /bugsinpy_reqs.txt \
     >>/out/pip.log 2>&1 || true
 fi
+# pytest 7.2+ imports exceptiongroup, which needs typing_extensions 4.6+, and
+# the pins just put black's 3.7.4.1 back, so pytest cannot even import. Only
+# then go back to 7.1.
+python -c "import pytest" >/dev/null 2>&1 || \
+  pip install -q --disable-pip-version-check "pytest<7.2" >>/out/pip.log 2>&1 || true
 {caps_line}
 pip freeze > /out/freeze.txt 2>/dev/null
 

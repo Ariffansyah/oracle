@@ -49,11 +49,21 @@ import threading
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from bench.existing_test_reach import is_test, scope  # noqa: E402
+from bench.value_diff import compare  # noqa: E402
+
 HOME = ROOT / "data" / "bugsinpy"
 REPOS = HOME / "repos"
 WORK = HOME / "work"
 MANIFEST = ROOT / "data" / "bugsinpy_manifest.jsonl"
 OUT = ROOT / "data" / "bugsinpy_exec.jsonl"
+OUT_EXISTING = ROOT / "data" / "bugsinpy_existing.jsonl"
+OUT_GENERATED = ROOT / "data" / "bugsinpy_generated.jsonl"
+GENERATED = ROOT / "data" / "bugsinpy_generated"   # <id>/test_*.py
+GEN_SUBDIR = "oracle_generated"
+RECORDER = ROOT / "bench" / "value_recorder.py"
 
 CLONE_TIMEOUT = 1800
 BUILD_TIMEOUT = 1800
@@ -170,8 +180,14 @@ def rewrite_run(cmd: str) -> str:
     return c
 
 
-def script(row: dict, files: list[str]) -> str:
-    """The whole reproduction, as one shell script run inside the container."""
+def script(row: dict, files: list[str], existing: list[str] | None = None) -> str:
+    """The whole reproduction, as one shell script run inside the container.
+
+    With `existing` (test files), the existing-tests arm instead: the commit
+    under review is the fix reversed, so the parent is the fixed source and
+    the child the buggy one, and both run the tests that existed at the buggy
+    commit. Nothing from the fix's test side is checked out.
+    """
     fixed = row["fixed_commit"]
     tests = [t for t in row["test_file"].split(";") if t.strip()]
     # bug.info names the test MODULE, but a fix commit often adds the fixtures
@@ -183,6 +199,11 @@ def script(row: dict, files: list[str]) -> str:
     tests = sorted(set(tests) | set(row.get("test_side") or []))
     runs = [rewrite_run(c) for c in (row["run_test"] or
                                      ["python -m pytest " + " ".join(tests)])]
+    if existing is not None:
+        # --no-cov: coverage's tracer would replace the recorder's.
+        runs = ["python -m pytest -p value_recorder -p no:cacheprovider $NOCOV "
+                "--continue-on-collection-errors -q --junitxml=/out/$ORACLE_RUN.xml "
+                + " ".join(shlex.quote(t) for t in existing)]
     pypath = row.get("pythonpath") or ""
 
     # A `pythonpath` of e.g. "tqdm/build/lib/" means the tests import the BUILT
@@ -228,6 +249,34 @@ def script(row: dict, files: list[str]) -> str:
     project_lc = project.lower()
     co_tests = " ".join(shlex.quote(t) for t in tests)
     co_src = " ".join(shlex.quote(f) for f in files)
+    buggy = row["buggy_commit"]
+    steps = (f"""# --- BEFORE: the buggy commit, with the triggering test brought forward ---
+git checkout -q {fixed} -- {co_tests} 2>/dev/null || echo "TEST-CHECKOUT-FAILED" >&2
+{build}
+run_test_now /out/before.txt /out/before.rc
+
+# --- AFTER: the same tree, plus the fix, and nothing else ---
+git checkout -q {fixed} -- {co_src} || echo "SRC-CHECKOUT-FAILED" >&2
+git diff --stat HEAD -- {co_src} > /out/applied.txt 2>&1
+{build}
+run_test_now /out/after.txt /out/after.rc
+""" if existing is None else
+             f"""# --- PARENT: the fixed source, run twice so the noise filter has two runs ---
+export PYTHONPATH="/oracle:${{PYTHONPATH:-}}"
+NOCOV=$(python -c "import pytest_cov" >/dev/null 2>&1 && echo --no-cov)
+git checkout -q {fixed} -- {co_src} || echo "SRC-CHECKOUT-FAILED" >&2
+{build}
+for run in parent1 parent2; do
+  export ORACLE_RUN=$run ORACLE_RECORD=/out/$run.rec.json
+  run_test_now /out/$run.txt /out/$run.rc
+done
+
+# --- CHILD: the commit under review puts the buggy source back ---
+git checkout -q {buggy} -- {co_src} || echo "SRC-CHECKOUT-FAILED" >&2
+{build}
+export ORACLE_RUN=child ORACLE_RECORD=/out/child.rec.json
+run_test_now /out/child.txt /out/child.rc
+""")
 
     return f"""set -u
 git config --global --add safe.directory '*'
@@ -361,17 +410,7 @@ run_test_now () {{
   echo $rc > "$2"
 }}
 
-# --- BEFORE: the buggy commit, with the triggering test brought forward ---
-git checkout -q {fixed} -- {co_tests} 2>/dev/null || echo "TEST-CHECKOUT-FAILED" >&2
-{build}
-run_test_now /out/before.txt /out/before.rc
-
-# --- AFTER: the same tree, plus the fix, and nothing else ---
-git checkout -q {fixed} -- {co_src} || echo "SRC-CHECKOUT-FAILED" >&2
-git diff --stat HEAD -- {co_src} > /out/applied.txt 2>&1
-{build}
-run_test_now /out/after.txt /out/after.rc
-
+{steps}
 # Some builds unpack vendored sources that carry their own uid -- matplotlib
 # fetches and extracts freetype -- and those files land under a subuid the host
 # user cannot delete, so the worktree cannot be removed and the checkout leaks.
@@ -388,12 +427,13 @@ def read(p: pathlib.Path, cap: int = CAP) -> str:
         return ""
 
 
-def one(row: dict, timeout: int) -> dict:
+def one(row: dict, timeout: int, arm: str = "fix",
+        gen_dir: pathlib.Path = GENERATED) -> dict:
     rid = row["id"]
     res = {"id": rid, "project": row["project"], "bug": row["bug"],
            "status": "error", "detail": ""}
     work = WORK / rid
-    outdir = HOME / "out" / rid
+    outdir = HOME / ("out" if arm == "fix" else f"out_{arm}") / rid
     t0 = time.time()
     try:
         repo = ensure_clone(row["project"], row["github_url"])
@@ -420,18 +460,47 @@ def one(row: dict, timeout: int) -> dict:
         row = dict(row, needs_ext=setup_py.exists() and
                    any(k in setup_py.read_text(errors="replace")
                        for k in ("ext_modules", "cythonize", "Extension(")))
-        body = script(row, files)
+        extra = []
+        if arm in ("existing", "generated"):
+            tests, targets = scope(row)
+            if arm == "generated":
+                # the same three runs, over calls written for this commit
+                tests = []
+                for src in sorted((gen_dir / rid).glob("test_*.py")):
+                    (work / GEN_SUBDIR).mkdir(exist_ok=True)
+                    shutil.copy(src, work / GEN_SUBDIR / src.name)
+                    tests.append(f"{GEN_SUBDIR}/{src.name}")
+                extra = ["-e", "ORACLE_TEST_TIMEOUT=20"]
+            res.update(test_files=tests, targets=targets)
+            if not tests:
+                # the arm misses this bug; it is not a skip
+                res.update(status="no-tests", a_catch=False, aplus_catch=False,
+                           detail="no test to run")
+                return res
+            files = [f for f in files if not is_test(f)]
+            extra += ["-v", f"{RECORDER}:/oracle/value_recorder.py:ro",
+                      "-e", f"ORACLE_TARGETS={json.dumps(targets)}"]
+        body = script(row, files, tests if arm != "fix" else None)
         (outdir / "run.sh").write_text(body)
 
-        cmd = ["docker", "run", "--rm", "--network", "host",
+        cmd = ["docker", "run", "--rm", "--name", f"oracle-{arm}-{rid}", "--network", "host",
                "-v", f"{HOME}:{HOME}",
                "-v", f"{outdir}:/out",
-               "-v", f"{reqs}:/bugsinpy_reqs.txt:ro",
+               "-v", f"{reqs}:/bugsinpy_reqs.txt:ro", *extra,
                "-w", str(work), image_for(row["python_version"]),
                "bash", "-lc", body]
         c = sh(cmd, timeout=timeout)
         res["container_rc"] = c.returncode
         res["container_err"] = (c.stderr or "")[-2000:]
+        if arm != "fix":
+            res.update(compare(outdir))
+            res.update(
+                child_tail=read(outdir / "child.txt")[-1500:],
+                pip_failed=[x for x in read(outdir / "pip_failed.txt", 4000).split("\n") if x.strip()],
+                pip_log_tail=read(outdir / "pip.log", 200000)[-1500:],
+                python_version=row["python_version"],
+                buggy_commit=row["buggy_commit"], fixed_commit=row["fixed_commit"])
+            return res
 
         before, after = read(outdir / "before.txt"), read(outdir / "after.txt")
         brc = (read(outdir / "before.rc").strip() or "-1")
@@ -464,6 +533,9 @@ def one(row: dict, timeout: int) -> dict:
         else:
             res["status"] = "odd"
     except subprocess.TimeoutExpired:
+        # Timing out kills only the docker client. The container would go on
+        # running in a worktree deleted below, holding luigi's server ports.
+        sh(["docker", "rm", "-f", f"oracle-{arm}-{rid}"], timeout=120)
         res["status"] = "timeout"
         res["detail"] = f"exceeded {timeout}s"
     except Exception as e:  # noqa: BLE001
@@ -500,8 +572,15 @@ def main() -> int:
     ap.add_argument("--redo", action="store_true")
     ap.add_argument("--retry-failed", action="store_true",
                     help="re-run bugs that neither reproduced nor passed before")
-    ap.add_argument("--out", type=pathlib.Path, default=OUT)
+    ap.add_argument("--arm", choices=("fix", "existing", "generated"), default="fix",
+                    help="existing: the commit-time arms (a) and (a+), the fix "
+                         "reversed and run under the tests that already existed; "
+                         "generated: arm (b), the same runs over --gen-dir/<id>/test_*.py")
+    ap.add_argument("--gen-dir", type=pathlib.Path, default=GENERATED)
+    ap.add_argument("--out", type=pathlib.Path)
     args = ap.parse_args()
+    args.out = args.out or {"fix": OUT, "existing": OUT_EXISTING,
+                            "generated": OUT_GENERATED}[args.arm]
 
     if not MANIFEST.exists():
         print("run: python bench/bugsinpy.py --manifest", file=sys.stderr)
@@ -524,7 +603,8 @@ def main() -> int:
     # makes a batch of them runnable again.
     done: set[str] = set()
     if args.out.exists() and not args.redo:
-        settled = {"reproduced", "passes-before"} if args.retry_failed else None
+        settled = (({"reproduced", "passes-before"} if args.arm == "fix" else
+                    {"ran", "no-tests"}) if args.retry_failed else None)
         for line in open(args.out):
             try:
                 r = json.loads(line)
@@ -543,7 +623,8 @@ def main() -> int:
     fh = open(args.out, "a")
     tally: dict[str, int] = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as ex:
-        futs = {ex.submit(one, r, args.timeout): r for r in rows}
+        futs = {ex.submit(one, r, args.timeout, args.arm, args.gen_dir): r
+                for r in rows}
         for i, f in enumerate(concurrent.futures.as_completed(futs), 1):
             res = f.result()
             tally[res["status"]] = tally.get(res["status"], 0) + 1

@@ -24,6 +24,7 @@ import json
 import pathlib
 import re
 import sys
+import warnings
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -61,14 +62,18 @@ def changed_old_lines(diff: str) -> dict[str, set[int]]:
     return out
 
 
-def enclosing_names(source: str, lines: set[int]) -> set[str]:
+def enclosing_names(source: str, lines: set[int], raw: bool = False) -> set[str]:
     """The name a test would call to reach each changed line.
 
     The innermost function around the line; for a dunder method, its class,
     since a test reaches `__init__` by constructing the object. A line outside
-    every function is module-level, reached by importing the module.
+    every function is module-level, reached by importing the module. `raw`
+    keeps the function's own name, which is what a recorder sees at run time.
     """
-    tree = ast.parse(source)
+    with warnings.catch_warnings():
+        # the projects' own 2020 regexes are not raw strings
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source)
     spans = []
 
     def walk(node, cls):
@@ -90,11 +95,17 @@ def enclosing_names(source: str, lines: set[int]) -> set[str]:
             names.add("<module>")
             continue
         _, _, name, cls = max(inside, key=lambda s: s[0])
-        names.add(cls if name.startswith("__") and cls else name)
+        names.add(cls if name.startswith("__") and cls and not raw else name)
     return names
 
 
-def reach(row: dict) -> dict:
+def is_test(path: str) -> bool:
+    p = pathlib.PurePosixPath(path)
+    return bool({"test", "tests"} & set(p.parts[:-1]) or p.name.startswith("test_")
+                or p.stem.endswith("_test"))
+
+
+def reach(row: dict, cap: int | None = 50) -> dict:
     repo = REPOS / row["project"]
     buggy, fixed = row["buggy_commit"], row["fixed_commit"]
     diff = git(["diff", buggy, fixed, "--", *row["patch_files"]], repo)
@@ -104,9 +115,7 @@ def reach(row: dict) -> dict:
     unparsed = []
     for path, lines in changed_old_lines(diff).items():
         # A fix that also edits a test file: that edit is the test, not the bug.
-        p = pathlib.PurePosixPath(path)
-        if ({"test", "tests"} & set(p.parts[:-1]) or p.name.startswith("test_")
-                or p.stem.endswith("_test")):
+        if is_test(path):
             continue
         try:
             found = enclosing_names(git(["show", f"{buggy}:{path}"], repo), lines)
@@ -126,8 +135,38 @@ def reach(row: dict) -> dict:
     strict = sorted(set(files) & set(grep_tests(repo, buggy, sorted(stems), files)))
     return {"id": row["id"], "project": row["project"], "names": sorted(names),
             "modules": sorted(modules), "unparsed": unparsed,
-            "test_files": files[:50], "n_test_files": len(files),
-            "strict_files": strict[:50], "n_strict_files": len(strict)}
+            "test_files": files[:cap], "n_test_files": len(files),
+            "strict_files": strict[:cap], "n_strict_files": len(strict)}
+
+
+def scope(row: dict) -> tuple[list[str], dict[str, list[str]]]:
+    """What the existing-tests arm runs, and which functions it records.
+
+    The tests are every file `reach` finds, not the first 50 it stores, plus
+    the fix's own test module as it was before the fix, if it existed. The
+    functions are taken from both sides of the fix, so a function the fix adds
+    or renames is recorded on the side where it exists.
+    """
+    repo = REPOS / row["project"]
+    buggy, fixed = row["buggy_commit"], row["fixed_commit"]
+    own = [t for t in row["test_file"].split(";") if t.strip()
+           and git(["cat-file", "-t", f"{buggy}:{t}"], repo).strip() == "blob"]
+    tests = sorted(set(reach(row, cap=None)["test_files"]) | set(own))
+    targets: dict[str, set[str]] = {}
+    for a, b in ((buggy, fixed), (fixed, buggy)):
+        diff = git(["diff", a, b, "--", *row["patch_files"]], repo)
+        for path, lines in changed_old_lines(diff).items():
+            if is_test(path):
+                continue
+            try:
+                found = enclosing_names(git(["show", f"{a}:{path}"], repo), lines,
+                                        raw=True)
+            except SyntaxError:
+                continue
+            found.discard("<module>")
+            if found:
+                targets.setdefault(path, set()).update(found)
+    return tests, {p: sorted(n) for p, n in sorted(targets.items())}
 
 
 def grep_tests(repo: pathlib.Path, rev: str, terms: list[str],

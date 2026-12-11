@@ -64,6 +64,9 @@ OUT_GENERATED = ROOT / "data" / "bugsinpy_generated.jsonl"
 GENERATED = ROOT / "data" / "bugsinpy_generated"   # <id>/test_*.py
 GEN_SUBDIR = "oracle_generated"
 RECORDER = ROOT / "bench" / "value_recorder.py"
+# Downloads only. Sharing pip's `wheels` too would reuse an extension compiled
+# against another bug's numpy.
+PIP_HTTP = HOME / "pip-http"
 
 CLONE_TIMEOUT = 1800
 BUILD_TIMEOUT = 1800
@@ -491,8 +494,13 @@ def one(row: dict, timeout: int, arm: str = "fix",
         body = script(row, files, tests if arm != "fix" else None)
         (outdir / "run.sh").write_text(body)
 
-        cmd = ["docker", "run", "--rm", "--name", f"oracle-{arm}-{rid}", "--network", "host",
+        name = f"oracle-{arm}-{rid}"
+        PIP_HTTP.mkdir(exist_ok=True)
+        # A shutdown can leave the container behind, and its name blocks the rerun.
+        sh(["docker", "rm", "-f", name], timeout=120)
+        cmd = ["docker", "run", "--rm", "--name", name, "--network", "host",
                "-v", f"{HOME}:{HOME}",
+               "-v", f"{PIP_HTTP}:/root/.cache/pip/http",
                "-v", f"{outdir}:/out",
                "-v", f"{reqs}:/bugsinpy_reqs.txt:ro", *extra,
                "-w", str(work), image_for(row["python_version"]),

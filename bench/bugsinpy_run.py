@@ -201,7 +201,9 @@ def script(row: dict, files: list[str], existing: list[str] | None = None) -> st
                                      ["python -m pytest " + " ".join(tests)])]
     if existing is not None:
         # --no-cov: coverage's tracer would replace the recorder's.
-        runs = ["python -m pytest -p value_recorder -p no:cacheprovider $NOCOV "
+        # -n 0: keras's pytest.ini asks for xdist workers; the controller, which
+        # runs no test, then overwrites their recording with its empty one.
+        runs = ["python -m pytest -p value_recorder -p no:cacheprovider $NOCOV $NOXDIST "
                 "--continue-on-collection-errors -q --junitxml=/out/$ORACLE_RUN.xml "
                 + " ".join(shlex.quote(t) for t in existing)]
     pypath = row.get("pythonpath") or ""
@@ -264,6 +266,7 @@ run_test_now /out/after.txt /out/after.rc
              f"""# --- PARENT: the fixed source, run twice so the noise filter has two runs ---
 export PYTHONPATH="/oracle:${{PYTHONPATH:-}}"
 NOCOV=$(python -c "import pytest_cov" >/dev/null 2>&1 && echo --no-cov)
+NOXDIST=$(python -c "import xdist" >/dev/null 2>&1 && echo "-n 0")
 git checkout -q {fixed} -- {co_src} || echo "SRC-CHECKOUT-FAILED" >&2
 {build}
 for run in parent1 parent2; do

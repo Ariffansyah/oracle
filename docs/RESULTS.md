@@ -1,7 +1,7 @@
 # Results
 
-Every measurement taken, with the command that reproduces it. Numbers only —
-interpretation lives in `ROADMAP.md`, corpus provenance in `DATASETS.md`.
+Every measurement taken, with the command that reproduces it. Numbers only;
+corpus provenance is in `DATASETS.md`.
 
 Status as of 2026-09-08.
 

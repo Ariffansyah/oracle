@@ -77,8 +77,7 @@ ValueError instead of returning a sentinel"). See
 Hedging has its own failure mode, and it is the one to watch: a model that says
 "maybe check everything" is never wrong and never useful. The guard is the
 false-alarm rate on cases whose two sides are proved identical by execution. It
-must not rise. See [`docs/PLAN_SUGGEST_CONTRACT.md`](docs/PLAN_SUGGEST_CONTRACT.md)
-for the thresholds, fixed before training.
+must not rise. The thresholds were fixed before training.
 
 ## The pipeline
 
@@ -544,7 +543,6 @@ ui/commands.py                     `:` command mode, parsed and tested standalon
 llm_explainer/context.py           git context retrieval (-U50, file snapshots)
 docs/METHODS.md                    plain-language explanation of every method
 docs/RESULTS.md                    every measurement, with the command that reproduces it
-docs/PLAN_SUGGEST_CONTRACT.md      the v3 contract: rationale, thresholds, schedule
 ```
 
 Every module has a `__main__` self-check:
@@ -605,3 +603,10 @@ it covers. Start there if the design decisions look arbitrary.
 * **Stage 2 cannot detect out of distribution.** Separation −4.2pp on CVEfixes,
   indistinguishable from chance, against 99.1% grounding. Do not read its
   verdict as a detector — that is stage 1's job.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The data in `data/` is
+released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+BugsInPy and ApacheJIT declare no licence; `data/` holds only rows derived from
+them, so refer to the original datasets for their contents.

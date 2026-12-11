@@ -25,7 +25,7 @@ Two consequences of the title the paper has to honour:
 
 Where this sits in the literature, what it claims, and — more usefully — what it
 deliberately does not. `RESULTS.md` carries every measurement with its
-reproduction command; `ROADMAP.md` carries the plan. This file exists to stop
+reproduction command. This file exists to stop
 one specific misreading, because that misreading makes the work sound weaker
 than it is and invites an objection the design already answers.
 

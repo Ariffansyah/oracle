@@ -41,6 +41,7 @@ import argparse
 import concurrent.futures
 import json
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -203,12 +204,29 @@ def script(row: dict, files: list[str], existing: list[str] | None = None) -> st
     runs = [rewrite_run(c) for c in (row["run_test"] or
                                      ["python -m pytest " + " ".join(tests)])]
     if existing is not None:
+        work = WORK / row["id"]
+        args = []
+        for t in existing:
+            init = work / t
+            # With --doctest-modules (scrapy), pytest 5.4 collects nothing from
+            # an __init__.py argument, so scrapy-26, -34 and -36 lost their tests
+            # there. Pass its directory instead, minus whatever is not in scope.
+            if (t.endswith("/__init__.py") and init.is_file() and
+                    re.search(r"^\s*def test_", init.read_text(errors="replace"), re.M)):
+                d = t[:-len("/__init__.py")]
+                args.append(d)
+                args += [f"--ignore={d}/{c.name}" for c in sorted(init.parent.iterdir())
+                         if c.name not in ("__init__.py", "__pycache__")
+                         and not any(e == f"{d}/{c.name}" or e.startswith(f"{d}/{c.name}/")
+                                     for e in existing)]
+            else:
+                args.append(t)
         # --no-cov: coverage's tracer would replace the recorder's.
         # -n 0: keras's pytest.ini asks for xdist workers; the controller, which
         # runs no test, then overwrites their recording with its empty one.
         runs = ["python -m pytest -p value_recorder -p no:cacheprovider $NOCOV $NOXDIST "
                 "--continue-on-collection-errors -q --junitxml=/out/$ORACLE_RUN.xml "
-                + " ".join(shlex.quote(t) for t in existing)]
+                + " ".join(shlex.quote(a) for a in args)]
     pypath = row.get("pythonpath") or ""
 
     # A `pythonpath` of e.g. "tqdm/build/lib/" means the tests import the BUILT
@@ -393,6 +411,10 @@ fi
 # then go back to 7.1.
 python -c "import pytest" >/dev/null 2>&1 || \
   pip install -q --disable-pip-version-check "pytest<7.2" >>/out/pip.log 2>&1 || true
+# The pytest-cov installed above needs pytest 4.6+; httpie-1 pins 3.2.1, which
+# then refuses the plugin or skips it, by hash seed. Only then take one that fits.
+python -c "import pkg_resources as p, sys; sys.exit(any(q.key == 'pytest' and p.get_distribution('pytest').version not in q for d in p.working_set if d.key == 'pytest-cov' for q in d.requires()))" >/dev/null 2>&1 || \
+  pip install -q --disable-pip-version-check -c /bugsinpy_reqs.txt "pytest-cov<2.6" >>/out/pip.log 2>&1 || true
 {caps_line}
 pip freeze > /out/freeze.txt 2>/dev/null
 
@@ -411,7 +433,9 @@ run_test_now () {{
            | sed "s/No module named '//; s/'$//" | cut -d. -f1)
     if [ -n "$miss" ] && [ "$attempt" -lt 4 ] \
        && [ "$miss" != "{project}" ] && [ "$miss" != "{project_lc}" ]; then
-      if pip install -q --disable-pip-version-check "$miss" >>/out/pip.log 2>&1; then
+      # -c: an unpinned `scipy` moved numpy past its pin, and pandas-9, -24,
+      # -26 and -31 could no longer import pandas at all.
+      if pip install -q --disable-pip-version-check -c /bugsinpy_reqs.txt "$miss" >>/out/pip.log 2>&1; then
         echo "$miss" >> /out/extra_installs.txt
         continue
       fi
@@ -474,13 +498,22 @@ def one(row: dict, timeout: int, arm: str = "fix",
         extra = []
         if arm in ("existing", "generated"):
             tests, targets = scope(row)
+            if row["project"] == "pandas":
+                # scripts/tests/conftest.py registers --strict-data-files again,
+                # so pytest stops when it loads beside pandas/conftest.py (17 bugs
+                # no-run). pandas's setup.cfg tests only `pandas` (testpaths).
+                tests = [t for t in tests if not t.startswith("scripts/")]
             if arm == "generated":
                 # the same three runs, over calls written for this commit
                 tests = []
+                # pandas's setup.cfg passes --strict-data-files, which only
+                # pandas/conftest.py registers: outside pandas/ pytest stops on
+                # a usage error before collecting, so all 161 came out no-run.
+                sub = f"pandas/{GEN_SUBDIR}" if row["project"] == "pandas" else GEN_SUBDIR
                 for src in sorted((gen_dir / rid).glob("test_*.py")):
-                    (work / GEN_SUBDIR).mkdir(exist_ok=True)
-                    shutil.copy(src, work / GEN_SUBDIR / src.name)
-                    tests.append(f"{GEN_SUBDIR}/{src.name}")
+                    (work / sub).mkdir(parents=True, exist_ok=True)
+                    shutil.copy(src, work / sub / src.name)
+                    tests.append(f"{sub}/{src.name}")
                 extra = ["-e", "ORACLE_TEST_TIMEOUT=20"]
             res.update(test_files=tests, targets=targets)
             if not tests:

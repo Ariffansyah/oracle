@@ -1,0 +1,10 @@
+{
+ "id": "pandas-28",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "from pandas.core.strings import StringMethods"
+ ],
+ "prompt_chars": 3210
+}

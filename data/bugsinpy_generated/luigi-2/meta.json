@@ -1,0 +1,11 @@
+{
+ "id": "luigi-2",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 5,
+ "copied_from_hidden_test": [
+  "def dataflow_executable(self):",
+  "def dataflow_executable(self):"
+ ],
+ "prompt_chars": 2091
+}

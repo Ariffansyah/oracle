@@ -1,0 +1,10 @@
+{
+ "id": "keras-7",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from keras.wrappers.scikit_learn import KerasClassifier, KerasRegressor"
+ ],
+ "prompt_chars": 2309
+}

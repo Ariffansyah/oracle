@@ -1,0 +1,10 @@
+{
+ "id": "keras-37",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 8,
+ "copied_from_hidden_test": [
+  "from keras import backend as K"
+ ],
+ "prompt_chars": 12015
+}

@@ -1,0 +1,10 @@
+{
+ "id": "spacy-3",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from bin.wiki_entity_linking.wikipedia_processor import _process_wp_text"
+ ],
+ "prompt_chars": 1882
+}

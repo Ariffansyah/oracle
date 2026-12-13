@@ -1,0 +1,10 @@
+{
+ "id": "scrapy-2",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "cache = LocalCache(limit=2)"
+ ],
+ "prompt_chars": 1107
+}

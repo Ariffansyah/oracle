@@ -1,0 +1,11 @@
+{
+ "id": "pandas-136",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from pandas.core.reshape.merge import MergeError",
+  "result = pd.merge_asof("
+ ],
+ "prompt_chars": 8902
+}

@@ -1,0 +1,17 @@
+{
+ "id": "matplotlib-28",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 5,
+ "copied_from_hidden_test": [
+  "import matplotlib.pyplot as plt",
+  "fig, ax = plt.subplots()",
+  "with warnings.catch_warnings(record=True) as w:",
+  "with warnings.catch_warnings(record=True) as w:",
+  "with warnings.catch_warnings(record=True) as w:",
+  "ax.set_xscale('linear')",
+  "with warnings.catch_warnings(record=True) as w:",
+  "with warnings.catch_warnings(record=True) as w:"
+ ],
+ "prompt_chars": 5604
+}

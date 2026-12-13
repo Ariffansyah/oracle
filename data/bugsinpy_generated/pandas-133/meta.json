@@ -1,0 +1,11 @@
+{
+ "id": "pandas-133",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "result = df.interpolate(axis=0)",
+  "result = df.interpolate(axis=1)"
+ ],
+ "prompt_chars": 4093
+}

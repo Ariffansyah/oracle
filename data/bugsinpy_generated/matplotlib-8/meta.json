@@ -1,0 +1,15 @@
+{
+ "id": "matplotlib-8",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 5,
+ "copied_from_hidden_test": [
+  "fig, (ax1, ax2) = plt.subplots(2, 1, sharex=True)",
+  "fig, ax = plt.subplots()",
+  "fig, ax = plt.subplots()",
+  "with pytest.raises(TypeError):",
+  "fig, ax = plt.subplots()",
+  "with pytest.raises(TypeError):"
+ ],
+ "prompt_chars": 11424
+}

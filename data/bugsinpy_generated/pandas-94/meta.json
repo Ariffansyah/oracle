@@ -1,0 +1,11 @@
+{
+ "id": "pandas-94",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "assert result.freq is None",
+  "assert result.freq is None"
+ ],
+ "prompt_chars": 3899
+}

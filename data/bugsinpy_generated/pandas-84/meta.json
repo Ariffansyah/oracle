@@ -1,0 +1,11 @@
+{
+ "id": "pandas-84",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "idx = pd.MultiIndex.from_product(",
+  "idx = pd.MultiIndex.from_product("
+ ],
+ "prompt_chars": 3277
+}

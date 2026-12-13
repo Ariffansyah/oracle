@@ -1,0 +1,10 @@
+{
+ "id": "cookiecutter-1",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "from cookiecutter.exceptions import ContextDecodingException"
+ ],
+ "prompt_chars": 2323
+}

@@ -1,0 +1,10 @@
+{
+ "id": "youtube-dl-2",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "from youtube_dl.extractor.common import InfoExtractor"
+ ],
+ "prompt_chars": 12015
+}

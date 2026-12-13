@@ -1,0 +1,10 @@
+{
+ "id": "pandas-76",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "with pytest.raises(OverflowError):"
+ ],
+ "prompt_chars": 2797
+}

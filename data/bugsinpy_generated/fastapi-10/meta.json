@@ -1,0 +1,10 @@
+{
+ "id": "fastapi-10",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "from pydantic import BaseModel"
+ ],
+ "prompt_chars": 1384
+}

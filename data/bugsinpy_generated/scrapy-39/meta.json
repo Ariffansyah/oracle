@@ -1,0 +1,12 @@
+{
+ "id": "scrapy-39",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "warnings.simplefilter(\"always\")",
+  "def make_requests_from_url(self, url):",
+  "warnings.simplefilter(\"always\")"
+ ],
+ "prompt_chars": 1826
+}

@@ -1,0 +1,10 @@
+{
+ "id": "scrapy-28",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "from scrapy.dupefilters import RFPDupeFilter"
+ ],
+ "prompt_chars": 980
+}

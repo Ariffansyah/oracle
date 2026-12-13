@@ -1,0 +1,19 @@
+{
+ "id": "keras-10",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 13,
+ "copied_from_hidden_test": [
+  "from keras.engine import training_utils",
+  "from keras import backend as K",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:",
+  "with pytest.raises(ValueError) as exc:"
+ ],
+ "prompt_chars": 8535
+}

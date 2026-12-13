@@ -1,0 +1,11 @@
+{
+ "id": "pandas-54",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 5,
+ "copied_from_hidden_test": [
+  "with pytest.raises(ValueError):",
+  "result = CategoricalDtype._from_values_or_dtype("
+ ],
+ "prompt_chars": 4869
+}

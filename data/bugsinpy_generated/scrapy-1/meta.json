@@ -1,0 +1,13 @@
+{
+ "id": "scrapy-1",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "with warnings.catch_warnings(record=True) as w:",
+  "warnings.simplefilter(\"always\")",
+  "with warnings.catch_warnings(record=True) as w:",
+  "warnings.simplefilter(\"always\")"
+ ],
+ "prompt_chars": 1990
+}

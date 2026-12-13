@@ -1,0 +1,9 @@
+{
+ "id": "luigi-10",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "syntax_error_0": "unmatched '}' (<unknown>, line 97)",
+ "n_tests": 3,
+ "copied_from_hidden_test": [],
+ "prompt_chars": 1325
+}

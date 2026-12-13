@@ -1,0 +1,10 @@
+{
+ "id": "spacy-1",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "from spacy.errors import add_codes"
+ ],
+ "prompt_chars": 902
+}

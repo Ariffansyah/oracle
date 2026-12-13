@@ -1,0 +1,9 @@
+{
+ "id": "tqdm-8",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "syntax_error_0": "unexpected character after line continuation character (<unknown>, line 1)",
+ "n_tests": 2,
+ "copied_from_hidden_test": [],
+ "prompt_chars": 7878
+}

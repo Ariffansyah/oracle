@@ -1,0 +1,11 @@
+{
+ "id": "youtube-dl-18",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "'_type': 'url_transparent',",
+  "'_type': 'url_transparent',"
+ ],
+ "prompt_chars": 9382
+}

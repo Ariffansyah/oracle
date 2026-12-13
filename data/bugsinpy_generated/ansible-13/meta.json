@@ -1,0 +1,10 @@
+{
+ "id": "ansible-13",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "from ansible import context"
+ ],
+ "prompt_chars": 12015
+}

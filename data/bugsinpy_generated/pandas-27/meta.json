@@ -1,0 +1,8 @@
+{
+ "id": "pandas-27",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [],
+ "prompt_chars": 3219
+}

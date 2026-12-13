@@ -1,0 +1,9 @@
+{
+ "id": "luigi-6",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 22,
+ "copied_from_hidden_test": [],
+ "prompt_chars": 12015,
+ "note": "meta rebuilt from the file: two writer runs overlapped, and the one that failed overwrote the meta of the one that succeeded"
+}

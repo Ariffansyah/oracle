@@ -1,0 +1,10 @@
+{
+ "id": "scrapy-5",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "from scrapy.link import Link"
+ ],
+ "prompt_chars": 1828
+}

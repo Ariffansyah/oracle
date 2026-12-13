@@ -1,0 +1,10 @@
+{
+ "id": "keras-5",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "from keras.utils.data_utils import get_file"
+ ],
+ "prompt_chars": 5749
+}

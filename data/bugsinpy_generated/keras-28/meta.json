@@ -1,0 +1,10 @@
+{
+ "id": "keras-28",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from keras.preprocessing.sequence import TimeseriesGenerator"
+ ],
+ "prompt_chars": 3439
+}

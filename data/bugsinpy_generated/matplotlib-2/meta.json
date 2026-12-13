@@ -1,0 +1,11 @@
+{
+ "id": "matplotlib-2",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 2,
+ "copied_from_hidden_test": [
+  "fig, ax = plt.subplots()",
+  "fig, ax = plt.subplots()"
+ ],
+ "prompt_chars": 10320
+}

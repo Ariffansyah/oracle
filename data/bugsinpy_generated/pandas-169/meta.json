@@ -1,0 +1,12 @@
+{
+ "id": "pandas-169",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "result = df.quantile(0.5)",
+  "result = df.quantile(0.5, axis=1)",
+  "result = df.quantile(0.5, axis=1)"
+ ],
+ "prompt_chars": 4092
+}

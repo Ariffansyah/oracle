@@ -1,0 +1,11 @@
+{
+ "id": "keras-13",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 1,
+ "copied_from_hidden_test": [
+  "def __getitem__(self, idx):",
+  "validation_data=val_seq,"
+ ],
+ "prompt_chars": 10790
+}

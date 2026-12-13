@@ -1,0 +1,11 @@
+{
+ "id": "fastapi-15",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "await websocket.accept()",
+  "await websocket.close()"
+ ],
+ "prompt_chars": 2202
+}

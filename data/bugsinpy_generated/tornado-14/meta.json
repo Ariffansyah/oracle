@@ -1,0 +1,13 @@
+{
+ "id": "tornado-14",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 3,
+ "copied_from_hidden_test": [
+  "IOLoop(make_current=True)",
+  "IOLoop.clear_current()",
+  "IOLoop.clear_current()",
+  "IOLoop(make_current=True)"
+ ],
+ "prompt_chars": 2003
+}

@@ -1,0 +1,10 @@
+{
+ "id": "youtube-dl-34",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 13,
+ "copied_from_hidden_test": [
+  "from youtube_dl.utils import ("
+ ],
+ "prompt_chars": 5031
+}

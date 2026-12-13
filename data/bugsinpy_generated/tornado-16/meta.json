@@ -1,0 +1,11 @@
+{
+ "id": "tornado-16",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 11,
+ "copied_from_hidden_test": [
+  "from tornado import gen",
+  "from tornado.ioloop import IOLoop"
+ ],
+ "prompt_chars": 4395
+}

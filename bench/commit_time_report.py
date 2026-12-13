@@ -37,6 +37,8 @@ OUT = {"existing": DATA / "bugsinpy" / "out_existing",
        "generated": DATA / "bugsinpy" / "out_generated"}
 MEASURED = {"ran", "no-tests"}      # no test to run is a miss, not a skip
 IMPORT = re.compile(r"(from\s+\S+\s+import|import)\s")
+# BugsInPy rows that are not bugs, left out of every arm
+EXCLUDED = {"keras-12": "buggy and fixed commits are the same, empty patch"}
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -109,8 +111,10 @@ def line(label: str, caught: set[str], of: set[str]) -> None:
 
 def main() -> int:
     with open(DATA / "bugsinpy_rows_v2.jsonl") as fh:
-        source = {r["id"]: r for r in map(json.loads, fh)}
-    rows = {arm: {i: r for i, r in rows_of(arm).items() if i in source}
+        source = {r["id"]: r for r in map(json.loads, fh) if r["id"] not in EXCLUDED}
+    for i, why in EXCLUDED.items():
+        print(f"excluded {i}: {why}")
+    rows ={arm: {i: r for i, r in rows_of(arm).items() if i in source}
             for arm in OUT}
 
     for arm, got in rows.items():

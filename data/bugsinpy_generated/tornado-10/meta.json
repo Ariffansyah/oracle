@@ -1,0 +1,13 @@
+{
+ "id": "tornado-10",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 8,
+ "copied_from_hidden_test": [
+  "from tornado.concurrent import Future",
+  "class TestWebSocketHandler(WebSocketHandler):",
+  "self.on_close_called = False",
+  "def on_message(self, message):"
+ ],
+ "prompt_chars": 4330
+}

@@ -1,0 +1,10 @@
+{
+ "id": "scrapy-13",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 1,
+ "copied_from_hidden_test": [
+  "from scrapy.pipelines.images import ImagesPipeline"
+ ],
+ "prompt_chars": 505
+}

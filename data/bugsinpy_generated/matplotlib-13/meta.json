@@ -1,0 +1,10 @@
+{
+ "id": "matplotlib-13",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "def test_make_compound_path_empty():"
+ ],
+ "prompt_chars": 1906
+}

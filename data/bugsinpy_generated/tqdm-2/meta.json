@@ -1,0 +1,12 @@
+{
+ "id": "tqdm-2",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 6,
+ "copied_from_hidden_test": [
+  "from tqdm import tqdm",
+  "from tqdm import tqdm",
+  "from tqdm import tqdm"
+ ],
+ "prompt_chars": 10842
+}

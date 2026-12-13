@@ -1,0 +1,8 @@
+{
+ "id": "ansible-8",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 5,
+ "copied_from_hidden_test": [],
+ "prompt_chars": 1883
+}

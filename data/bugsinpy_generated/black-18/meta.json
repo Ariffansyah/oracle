@@ -1,0 +1,10 @@
+{
+ "id": "black-18",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 6,
+ "copied_from_hidden_test": [
+  "from pathlib import Path"
+ ],
+ "prompt_chars": 7250
+}

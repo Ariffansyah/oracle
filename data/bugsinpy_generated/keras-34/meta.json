@@ -1,0 +1,12 @@
+{
+ "id": "keras-34",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from keras.models import Sequential",
+  "from keras.utils import Sequence",
+  "def __getitem__(self, idx):"
+ ],
+ "prompt_chars": 12015
+}

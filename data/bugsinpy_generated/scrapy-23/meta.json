@@ -1,0 +1,10 @@
+{
+ "id": "scrapy-23",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "n_tests": 4,
+ "copied_from_hidden_test": [
+  "from scrapy.downloadermiddlewares.httpproxy import HttpProxyMiddleware"
+ ],
+ "prompt_chars": 1998
+}
